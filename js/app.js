@@ -2,10 +2,10 @@
  * app.js
  * Entry point (ES Module) WarungStock:
  * - Splash screen sinematik
- * - Event delegation untuk semua aksi tab & tombol
- * - Sliding pill bottom navigation
- * - Floating toast (#msg) dengan progress bar 2.8 detik
- * - Smooth expand <details> & hybrid GitHub/Local sync
+ * - Bottom Sheet Management Barang (Tambah / Edit / Hapus + swipe-down gesture)
+ * - Scroll Snap synchronization (Rak carousel, Belanja & Atur decks, vertical snap lists)
+ * - Sliding pill bottom navigation & floating toast (#msg)
+ * - Hybrid GitHub JSON API + LocalStorage sync
  */
 
 import {
@@ -18,6 +18,7 @@ import {
 import {
   addItem,
   cancelOrder,
+  deleteItem,
   exportStatePayload,
   getStats,
   orderItem,
@@ -25,7 +26,8 @@ import {
   resetToDefault,
   sellItem,
   setData,
-  state
+  state,
+  updateItem
 } from "./state.js";
 import {
   clearCachedSha,
@@ -37,10 +39,11 @@ import {
   syncStatus
 } from "./storage.js";
 import { $, copyText, exportSalesCSV, generateWhatsAppText, haptic, qty } from "./utils.js";
-import { mountView, renderStockBoxes } from "./views.js";
+import { mountView, renderStockBoxes, renderStokDots } from "./views.js";
 
 let toastTimer = null;
 let renderSeq = 0;
+let deleteArmed = false;
 
 // =========================================================
 // TEMA (Auto / Light / Dark)
@@ -81,7 +84,6 @@ function showToast(text, tone = "info") {
     <span class="toast-bar"></span>
   `;
 
-  // Force reflow agar animasi bounce & progress bar ter-restart mulus
   void box.offsetWidth;
   box.classList.add("show");
 
@@ -156,60 +158,280 @@ function renderNav() {
 }
 
 // =========================================================
-// SMOOTH <details> EXPAND (Tambah Barang Baru)
+// BOTTOM SHEET MANAGEMENT BARANG (TAMBAH / EDIT / HAPUS + SWIPE)
 // =========================================================
-function bindSmoothDetails() {
-  const details = $("add-details");
-  if (!details) return;
-  const summary = details.querySelector("summary");
-  const body = details.querySelector(".details-body");
-  if (!summary || !body) return;
+function resetDeleteArm() {
+  deleteArmed = false;
+  const delBtn = $("sheet-delete");
+  if (delBtn) {
+    delBtn.classList.remove("confirm-armed");
+    delBtn.textContent = "Hapus Barang";
+  }
+}
 
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduced) return;
+function openItemSheet(index = -1) {
+  const backdrop = $("sheet-backdrop");
+  const sheet = $("item-sheet");
+  if (!backdrop || !sheet) return;
 
-  summary.addEventListener("click", (e) => {
-    e.preventDefault();
+  resetDeleteArm();
+  sheet.style.transform = "";
 
-    if (details.open) {
-      const startH = body.scrollHeight;
-      body.style.maxHeight = `${startH}px`;
-      body.style.opacity = "1";
-      requestAnimationFrame(() => {
-        body.style.maxHeight = "0px";
-        body.style.opacity = "0";
-      });
-      body.addEventListener(
-        "transitionend",
-        () => {
-          details.open = false;
-          body.style.maxHeight = "";
-          body.style.opacity = "";
-        },
-        { once: true }
-      );
-    } else {
-      details.open = true;
-      const targetH = body.scrollHeight;
-      body.style.maxHeight = "0px";
-      body.style.opacity = "0";
-      requestAnimationFrame(() => {
-        body.style.maxHeight = `${targetH}px`;
-        body.style.opacity = "1";
-      });
-      body.addEventListener(
-        "transitionend",
-        () => {
-          body.style.maxHeight = "none";
-        },
-        { once: true }
-      );
+  const isEdit = index >= 0 && state.items[index];
+  $("sheet-idx").value = isEdit ? String(index) : "-1";
+
+  if (isEdit) {
+    const item = state.items[index];
+    $("sheet-title").textContent = "Kelola Barang";
+    $("sheet-sub").textContent = `Edit detail, stok cepat, atau hapus "${item.n}"`;
+    $("sheet-name").value = item.n;
+    $("sheet-stock").value = String(item.s);
+    $("sheet-min").value = String(item.min);
+    $("sheet-ordered").value = String(item.o);
+    $("sheet-ordered-wrap").hidden = false;
+    $("sheet-quick").hidden = false;
+    $("sheet-delete").hidden = false;
+    $("sheet-save").textContent = "Simpan Perubahan";
+    $("sheet-quick-sell").disabled = item.s <= 0;
+  } else {
+    $("sheet-title").textContent = "Tambah Barang Baru";
+    $("sheet-sub").textContent = "Masukkan detail barang untuk ditambahkan ke rak";
+    $("sheet-name").value = "";
+    $("sheet-stock").value = "10";
+    $("sheet-min").value = "5";
+    $("sheet-ordered").value = "0";
+    $("sheet-ordered-wrap").hidden = true;
+    $("sheet-quick").hidden = true;
+    $("sheet-delete").hidden = true;
+    $("sheet-save").textContent = "Simpan ke Rak";
+  }
+
+  backdrop.classList.add("open");
+  backdrop.setAttribute("aria-hidden", "false");
+  haptic(8);
+
+  if (!isEdit) {
+    setTimeout(() => $("sheet-name")?.focus(), 220);
+  }
+}
+
+function closeItemSheet() {
+  const backdrop = $("sheet-backdrop");
+  const sheet = $("item-sheet");
+  if (!backdrop || !sheet) return;
+  resetDeleteArm();
+  sheet.style.transform = "";
+  backdrop.classList.remove("open");
+  backdrop.setAttribute("aria-hidden", "true");
+}
+
+function bindBottomSheet() {
+  const backdrop = $("sheet-backdrop");
+  const sheet = $("item-sheet");
+  const dragZone = $("sheet-drag-zone");
+  if (!backdrop || !sheet) return;
+
+  $("sheet-close")?.addEventListener("click", closeItemSheet);
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) closeItemSheet();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && backdrop.classList.contains("open")) {
+      closeItemSheet();
     }
+  });
+
+  // Swipe-down gesture pada handle bottom sheet
+  let startY = 0;
+  let currentDy = 0;
+  let dragging = false;
+
+  if (dragZone) {
+    dragZone.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      startY = e.clientY;
+      currentDy = 0;
+      sheet.classList.add("dragging");
+      dragZone.setPointerCapture?.(e.pointerId);
+    });
+
+    dragZone.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      currentDy = Math.max(0, e.clientY - startY);
+      sheet.style.transform = `translate3d(0, ${currentDy}px, 0)`;
+    });
+
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      sheet.classList.remove("dragging");
+      if (currentDy > 75) {
+        closeItemSheet();
+      } else {
+        sheet.style.transform = "";
+      }
+    };
+
+    dragZone.addEventListener("pointerup", endDrag);
+    dragZone.addEventListener("pointercancel", endDrag);
+  }
+
+  // Submit form Bottom Sheet (Tambah / Edit)
+  $("sheet-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const idx = Number.parseInt($("sheet-idx").value, 10);
+    const name = $("sheet-name").value;
+    const stock = $("sheet-stock").value;
+    const min = $("sheet-min").value;
+    const ordered = $("sheet-ordered").value;
+
+    if (idx >= 0) {
+      const res = updateItem(idx, { name, stock, min, ordered });
+      if (!res.ok) {
+        showToast(res.error, "warn");
+        return;
+      }
+      haptic(12);
+      closeItemSheet();
+      await render(false);
+      showToast(`Barang "${res.item.n}" diperbarui!`, "ok");
+      await persistAndSync(`Edit barang: ${res.item.n}`);
+    } else {
+      const res = addItem(name, stock, min);
+      if (!res.ok) {
+        showToast(res.error, "warn");
+        return;
+      }
+      haptic(12);
+      state.search = "";
+      closeItemSheet();
+      await render(false);
+      showToast(`Barang "${res.item.n}" ditambahkan ke rak!`, "ok");
+      await persistAndSync(`Tambah barang: ${res.item.n}`);
+    }
+  });
+
+  // 2-Tap Konfirmasi Hapus Barang di Bottom Sheet
+  $("sheet-delete")?.addEventListener("click", async () => {
+    const idx = Number.parseInt($("sheet-idx").value, 10);
+    if (idx < 0 || !state.items[idx]) return;
+
+    const delBtn = $("sheet-delete");
+    if (!deleteArmed) {
+      deleteArmed = true;
+      delBtn.classList.add("confirm-armed");
+      delBtn.textContent = "Ketuk Lagi untuk Hapus";
+      haptic(8);
+      return;
+    }
+
+    const res = deleteItem(idx);
+    if (!res.ok) return;
+    haptic(15);
+    closeItemSheet();
+    await render(false);
+    showToast(`Barang "${res.name}" dihapus dari rak.`, "info");
+    await persistAndSync(`Hapus barang: ${res.name}`);
+  });
+
+  // Aksi cepat di Bottom Sheet
+  $("sheet-quick-sell")?.addEventListener("click", async () => {
+    const idx = Number.parseInt($("sheet-idx").value, 10);
+    const res = sellItem(idx, 1);
+    if (!res.ok) {
+      showToast(res.error, "warn");
+      return;
+    }
+    haptic(12);
+    $("sheet-stock").value = String(res.item.s);
+    $("sheet-quick-sell").disabled = res.item.s <= 0;
+    await render(false);
+    showToast(`Terjual 1 ${res.item.n} (sisa ${res.item.s})`, "ok");
+    await persistAndSync(`Jual 1 ${res.item.n}`);
+  });
+
+  $("sheet-quick-in")?.addEventListener("click", async () => {
+    const idx = Number.parseInt($("sheet-idx").value, 10);
+    const res = receiveItem(idx, 1);
+    if (!res.ok) return;
+    haptic(12);
+    $("sheet-stock").value = String(res.item.s);
+    $("sheet-ordered").value = String(res.item.o);
+    $("sheet-quick-sell").disabled = false;
+    await render(false);
+    showToast(`Masuk +1 ${res.item.n} (stok ${res.item.s})`, "ok");
+    await persistAndSync(`Masuk +1 ${res.item.n}`);
+  });
+
+  $("sheet-quick-buy")?.addEventListener("click", () => {
+    closeItemSheet();
+    goTab("belanja");
   });
 }
 
 // =========================================================
-// RENDER VIEW WITH SLIDE-UP TRANSITION (LOAD FROM ./pages/*.html)
+// SCROLL SNAP SYNC (RAK CAROUSEL & DECK TABS)
+// =========================================================
+function bindScrollSnapControls() {
+  // 1. Rak horizontal carousel (#list) <-> dots & counter
+  const stokDeck = $("list");
+  if (stokDeck && stokDeck.classList.contains("stok-deck")) {
+    let scrollRaf = 0;
+    stokDeck.addEventListener("scroll", () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        const slides = stokDeck.querySelectorAll(".snap-slide");
+        if (slides.length <= 1) return;
+        const width = stokDeck.clientWidth || 1;
+        const idx = Math.max(0, Math.min(slides.length - 1, Math.round(stokDeck.scrollLeft / width)));
+        renderStokDots(slides.length, idx);
+      });
+    });
+
+    const dotsWrap = $("stok-dots");
+    dotsWrap?.addEventListener("click", (e) => {
+      const dot = e.target.closest("[data-stok-slide]");
+      if (!dot) return;
+      const targetIdx = Number.parseInt(dot.dataset.stokSlide, 10) || 0;
+      const slide = stokDeck.querySelectorAll(".snap-slide")[targetIdx];
+      slide?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+    });
+  }
+
+  // 2. Segmented horizontal decks (Belanja & Pengaturan)
+  document.querySelectorAll("[data-deck-tabs]").forEach((tabBar) => {
+    const deckId = tabBar.dataset.deckTabs;
+    const deck = $(deckId);
+    if (!deck) return;
+
+    const btns = Array.from(tabBar.querySelectorAll(".seg-btn"));
+
+    tabBar.addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      const slideIdx = Number.parseInt(btn.dataset.slide, 10) || 0;
+      const slide = deck.querySelectorAll(".snap-slide")[slideIdx];
+      haptic(6);
+      slide?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+    });
+
+    let deckRaf = 0;
+    deck.addEventListener("scroll", () => {
+      if (deckRaf) return;
+      deckRaf = requestAnimationFrame(() => {
+        deckRaf = 0;
+        const width = deck.clientWidth || 1;
+        const idx = Math.max(0, Math.min(btns.length - 1, Math.round(deck.scrollLeft / width)));
+        btns.forEach((b, i) => b.classList.toggle("active", i === idx));
+      });
+    });
+  });
+}
+
+// =========================================================
+// RENDER VIEW (LOAD FROM ./pages/*.html)
 // =========================================================
 async function render(animate = true) {
   const view = $("view");
@@ -218,18 +440,15 @@ async function render(animate = true) {
   const seq = ++renderSeq;
   const targetTab = state.tab;
   await mountView(targetTab, view);
-  if (seq !== renderSeq) return; // Abaikan render lama jika user pindah tab cepat
+  if (seq !== renderSeq) return;
 
   renderNav();
+  bindScrollSnapControls();
 
   if (animate) {
     view.classList.remove("view-enter");
     void view.offsetWidth;
     view.classList.add("view-enter");
-  }
-
-  if (targetTab === "stok") {
-    bindSmoothDetails();
   }
 }
 
@@ -238,7 +457,6 @@ async function goTab(tabName) {
   const changed = state.tab !== tabName;
   state.tab = tabName;
   await render(changed);
-  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 // =========================================================
@@ -248,7 +466,7 @@ async function persistAndSync(commitMsg) {
   const res = await saveToGitHub(exportStatePayload(), commitMsg);
   if (res.conflict) {
     showToast("Konflik 409! Buka tab Atur untuk muat ulang data terbaru.", "warn");
-    if (state.tab === "pengaturan") render(false);
+    if (state.tab === "pengaturan") await render(false);
   } else if (!res.ok && res.error && !res.offline) {
     showToast(`Tersimpan lokal (${res.error})`, "warn");
   }
@@ -268,7 +486,6 @@ function readGitHubForm() {
 // EVENT DELEGATION
 // =========================================================
 function bindEvents() {
-  // Bottom Nav klik
   document.querySelector(".bottom-nav")?.addEventListener("click", (e) => {
     const btn = e.target.closest(".nav-btn");
     if (!btn) return;
@@ -276,13 +493,11 @@ function bindEvents() {
     goTab(btn.dataset.tab);
   });
 
-  // Sync Badge di Header -> ke tab Pengaturan
   $("sync-badge")?.addEventListener("click", () => {
     haptic(6);
     goTab("pengaturan");
   });
 
-  // Theme toggle cepat di Header
   $("theme-toggle")?.addEventListener("click", () => {
     const cur = getThemePref();
     const isDarkNow =
@@ -295,48 +510,38 @@ function bindEvents() {
     if (state.tab === "pengaturan") render(false);
   });
 
-  // Event delegation di dalam #view
   const view = $("view");
 
-  // Pencarian real-time di tab stok (update #list saja agar keyboard HP tidak tutup!)
+  // Pencarian real-time di tab Rak (update #list saja agar keyboard tidak tutup)
   view.addEventListener("input", (e) => {
     if (e.target.id === "q") {
       state.search = e.target.value;
       const list = $("list");
-      if (list) list.innerHTML = renderStockBoxes();
-    }
-  });
-
-  // Submit form Tambah Barang Baru
-  view.addEventListener("submit", async (e) => {
-    if (e.target.id === "add-form") {
-      e.preventDefault();
-      const name = $("n-name")?.value;
-      const stock = $("n-stock")?.value;
-      const min = $("n-min")?.value;
-
-      const res = addItem(name, stock, min);
-      if (!res.ok) {
-        showToast(res.error, "warn");
-        return;
+      if (list) {
+        const { html, slideCount } = renderStockBoxes();
+        list.innerHTML = html;
+        list.scrollLeft = 0;
+        renderStokDots(slideCount, 0);
       }
-
-      haptic(12);
-      state.search = "";
-      render(false);
-      showToast(`Barang "${res.item.n}" ditambahkan ke rak!`, "ok");
-      await persistAndSync(`Tambah barang: ${res.item.n}`);
     }
   });
 
-  // Klik tombol & kartu di dalam #view
+  // Event delegation klik di dalam #view
   view.addEventListener("click", async (e) => {
+    // Ketuk kartu barang di Rak -> buka Bottom Sheet Management Barang
+    const manageEl = e.target.closest("[data-manage]");
+    if (manageEl) {
+      const idx = Number.parseInt(manageEl.dataset.manage, 10);
+      openItemSheet(idx);
+      return;
+    }
+
     const themeBtn = e.target.closest("[data-theme-set]");
     if (themeBtn) {
       saveThemePref(themeBtn.dataset.themeSet);
       applyTheme(themeBtn.dataset.themeSet);
       haptic(6);
-      render(false);
+      await render(false);
       return;
     }
 
@@ -344,6 +549,11 @@ function bindEvents() {
     if (actBtn) {
       const act = actBtn.dataset.act;
       const idx = Number.parseInt(actBtn.dataset.i, 10);
+
+      if (act === "open-add-sheet") {
+        openItemSheet(-1);
+        return;
+      }
 
       if (act === "jual") {
         const q = qty(`jq-${idx}`);
@@ -357,7 +567,7 @@ function bindEvents() {
           return;
         }
         haptic(12);
-        render(false);
+        await render(false);
         showToast(`Terjual ${q} ${res.item.n} (sisa ${res.item.s})`, "ok");
         await persistAndSync(`Jual ${q} ${res.item.n}`);
         return;
@@ -375,7 +585,7 @@ function bindEvents() {
           return;
         }
         haptic(12);
-        render(false);
+        await render(false);
         showToast(`Dipesan ${q} ${res.item.n}`, "ok");
         await persistAndSync(`Pesan ${q} ${res.item.n}`);
         return;
@@ -385,7 +595,7 @@ function bindEvents() {
         const res = cancelOrder(idx);
         if (!res.ok) return;
         haptic(8);
-        render(false);
+        await render(false);
         showToast(`Pesanan ${res.item.n} dibatalkan.`, "info");
         await persistAndSync(`Batal pesan ${res.item.n}`);
         return;
@@ -403,7 +613,7 @@ function bindEvents() {
           return;
         }
         haptic(12);
-        render(false);
+        await render(false);
         showToast(`Masuk +${q} ${res.item.n} (stok ${res.item.s})`, "ok");
         await persistAndSync(`Masuk +${q} ${res.item.n}`);
         return;
@@ -435,7 +645,7 @@ function bindEvents() {
         if (!confirm("Reset semua stok dan riwayat ke 5 data contoh awal?")) return;
         resetToDefault();
         haptic(12);
-        render(false);
+        await render(false);
         showToast("Data direset ke contoh awal.", "info");
         await persistAndSync("Reset data contoh WarungStock");
         return;
@@ -457,7 +667,7 @@ function bindEvents() {
           return;
         }
         state.loading = true;
-        render(false);
+        await render(false);
         const res = await loadFromGitHub(cfg);
         state.loading = false;
         if (res.ok) {
@@ -469,7 +679,7 @@ function bindEvents() {
         } else {
           showToast(res.error || "Gagal memuat dari GitHub.", "warn");
         }
-        render(false);
+        await render(false);
         return;
       }
 
@@ -486,7 +696,7 @@ function bindEvents() {
         } else {
           showToast(res.error || "Gagal menyimpan ke GitHub.", "warn");
         }
-        render(false);
+        await render(false);
         return;
       }
 
@@ -496,7 +706,7 @@ function bindEvents() {
         setLocalModeStatus();
         haptic(8);
         showToast("Token dihapus. Kembali ke Mode Lokal.", "info");
-        render(false);
+        await render(false);
         return;
       }
     }
@@ -508,10 +718,7 @@ function bindEvents() {
     }
   });
 
-  // Reposisi sliding pill saat layar di-resize / orientasi HP berubah
   window.addEventListener("resize", () => requestAnimationFrame(positionNavPill));
-
-  // Status online/offline listener
   window.addEventListener("online", () => {
     if (isGitHubConfigured()) {
       showToast("Kembali online — Anda bisa sinkronisasi dengan GitHub.", "info");
@@ -550,8 +757,8 @@ async function boot() {
   });
 
   bindEvents();
+  bindBottomSheet();
 
-  // Jika GitHub sudah dikonfigurasi, tampilkan skeleton shimmer saat fetch
   if (isGitHubConfigured()) {
     state.loading = true;
     await render(false);

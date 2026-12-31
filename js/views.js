@@ -1,8 +1,8 @@
 /**
  * views.js
  * Page loader & hydrator modular:
- * Memuat file HTML per halaman dari ./pages/<tab>.html (dengan cache)
- * lalu mengisi data dinamis ke elemen-elemen pada masing-masing page.
+ * Memuat ./pages/<tab>.html (dengan cache) dan mengisi konten dinamis
+ * lengkap dengan slide horizontal scroll-snap & pemicu Bottom Sheet.
  */
 
 import { getGitHubConfig, getThemePref, isGitHubConfigured } from "./config.js";
@@ -12,6 +12,7 @@ import { $, esc, generateWhatsAppText } from "./utils.js";
 
 const VALID_TABS = new Set(["stok", "jual", "belanja", "masuk", "riwayat", "pengaturan"]);
 const pageCache = new Map();
+const ITEMS_PER_SLIDE = 4;
 
 export async function loadPageTemplate(tabName) {
   const safeTab = VALID_TABS.has(tabName) ? tabName : "stok";
@@ -25,12 +26,12 @@ export async function loadPageTemplate(tabName) {
     const html = await res.text();
     pageCache.set(safeTab, html);
     return html;
-  } catch (err) {
+  } catch {
     return `
       <section class="panel">
         <div class="conflict-card">
           <strong>Gagal memuat halaman ./pages/${esc(safeTab)}.html</strong>
-          <p>Pastikan WarungStock dijalankan melalui <strong>Live Server</strong>, HTTP lokal (<code>python -m http.server</code>), atau <strong>GitHub Pages</strong> (bukan dibuka langsung via <code>file://</code>).</p>
+          <p>Pastikan WarungStock dijalankan melalui <strong>Live Server</strong>, HTTP lokal (<code>python -m http.server</code>), atau <strong>GitHub Pages</strong>.</p>
         </div>
       </section>
     `;
@@ -38,18 +39,24 @@ export async function loadPageTemplate(tabName) {
 }
 
 export function renderStockSkeleton() {
-  return Array.from({ length: 6 }, (_, i) => `
-    <div class="box skeleton" style="--i:${i}" aria-hidden="true">
-      <div class="skel-line w-70"></div>
-      <div class="skel-line w-40 big"></div>
-      <div class="skel-line w-55"></div>
+  return `
+    <div class="snap-slide">
+      <div class="stok-slide-grid">
+        ${Array.from({ length: 4 }, (_, i) => `
+          <div class="box skeleton" style="--i:${i}" aria-hidden="true">
+            <div class="skel-line w-70"></div>
+            <div class="skel-line w-40 big"></div>
+            <div class="skel-line w-55"></div>
+          </div>
+        `).join("")}
+      </div>
     </div>
-  `).join("");
+  `;
 }
 
 export function renderStockBoxes() {
   if (state.loading) {
-    return renderStockSkeleton();
+    return { html: renderStockSkeleton(), slideCount: 1 };
   }
 
   const keyword = state.search.trim().toLowerCase();
@@ -58,53 +65,92 @@ export function renderStockBoxes() {
     .filter(({ item }) => !keyword || item.n.toLowerCase().includes(keyword));
 
   if (filtered.length === 0) {
-    return `
-      <div class="empty-card full-span">
-        <p>${keyword ? `Barang "<strong>${esc(state.search)}</strong>" tidak ditemukan.` : "Rak masih kosong. Tambahkan barang baru di bawah."}</p>
-      </div>
-    `;
+    return {
+      slideCount: 1,
+      html: `
+        <div class="snap-slide">
+          <div class="empty-card">
+            <p>${keyword ? `Barang "<strong>${esc(state.search)}</strong>" tidak ditemukan.` : "Rak masih kosong. Ketuk <strong>+ Barang</strong> untuk menambah."}</p>
+          </div>
+        </div>
+      `
+    };
   }
 
-  return filtered
-    .map(({ item }, visualIdx) => {
-      const isLow = low(item);
-      const isOrdered = item.o > 0;
-      const pct =
-        item.s <= 0
-          ? 0
-          : Math.min(100, Math.max(10, Math.round((item.s / Math.max(item.min * 2, 1)) * 100)));
+  const slides = [];
+  for (let start = 0; start < filtered.length; start += ITEMS_PER_SLIDE) {
+    const chunk = filtered.slice(start, start + ITEMS_PER_SLIDE);
+    const cardsHtml = chunk
+      .map(({ item, idx }, cardIdx) => {
+        const isLow = low(item);
+        const isOrdered = item.o > 0;
+        const pct =
+          item.s <= 0
+            ? 0
+            : Math.min(100, Math.max(10, Math.round((item.s / Math.max(item.min * 2, 1)) * 100)));
 
-      const stateClass = isOrdered ? "ordered" : isLow ? "low" : "safe";
-      const targetTab = isOrdered ? "masuk" : isLow ? "belanja" : "jual";
-      const statusText = isOrdered
-        ? `Dipesan +${item.o}`
-        : isLow
-          ? item.s === 0
-            ? "Habis!"
-            : "Menipis"
-          : "Aman";
+        const stateClass = isOrdered ? "ordered" : isLow ? "low" : "safe";
+        const statusText = isOrdered
+          ? `Dipesan +${item.o}`
+          : isLow
+            ? item.s === 0
+              ? "Habis!"
+              : "Menipis"
+            : "Aman";
 
-      return `
-        <button
-          type="button"
-          class="box ${stateClass}"
-          style="--i:${visualIdx}"
-          data-go="${targetTab}"
-          aria-label="${esc(item.n)}, stok ${item.s}, batas minimum ${item.min}"
-        >
-          <i class="fill" style="--h:${pct}%"></i>
-          <div class="box-top">
-            <span class="box-name">${esc(item.n)}</span>
-            <span class="pill ${stateClass}">${statusText}</span>
-          </div>
-          <div class="box-qty">
-            <strong>${item.s}</strong>
-            <span>min ${item.min}</span>
-          </div>
-        </button>
-      `;
-    })
-    .join("");
+        return `
+          <button
+            type="button"
+            class="box ${stateClass}"
+            style="--i:${cardIdx}"
+            data-manage="${idx}"
+            aria-label="Kelola ${esc(item.n)}, stok ${item.s}, batas minimum ${item.min}"
+          >
+            <i class="fill" style="--h:${pct}%"></i>
+            <div class="box-top">
+              <span class="box-name">${esc(item.n)}</span>
+              <span class="pill ${stateClass}">${statusText}</span>
+            </div>
+            <div class="box-qty">
+              <strong>${item.s}</strong>
+              <span>min ${item.min} • Atur</span>
+            </div>
+          </button>
+        `;
+      })
+      .join("");
+
+    slides.push(`
+      <div class="snap-slide">
+        <div class="stok-slide-grid">${cardsHtml}</div>
+      </div>
+    `);
+  }
+
+  return { html: slides.join(""), slideCount: slides.length };
+}
+
+export function renderStokDots(slideCount, activeIdx = 0) {
+  const dotsEl = $("stok-dots");
+  const labelEl = $("stok-page-label");
+  if (labelEl) {
+    labelEl.textContent = `${Math.min(activeIdx + 1, slideCount)} / ${slideCount}`;
+  }
+  if (!dotsEl) return;
+
+  if (slideCount <= 1) {
+    dotsEl.innerHTML = "";
+    return;
+  }
+
+  dotsEl.innerHTML = Array.from({ length: slideCount }, (_, i) => `
+    <button
+      type="button"
+      class="snap-dot ${i === activeIdx ? "active" : ""}"
+      data-stok-slide="${i}"
+      aria-label="Rak halaman ${i + 1}"
+    ></button>
+  `).join("");
 }
 
 function hydrateStok() {
@@ -122,15 +168,13 @@ function hydrateStok() {
     );
   }
 
-  const numEl = $("stok-hero-num");
-  const titleEl = $("stok-hero-title");
-  const subEl = $("stok-hero-sub");
-  if (numEl) numEl.textContent = String(n);
-  if (titleEl) {
-    titleEl.textContent = n > 0 ? "Barang menipis belum dipesan" : "Stok rak aman terkendali";
+  if ($("stok-hero-num")) $("stok-hero-num").textContent = String(n);
+  if ($("stok-hero-title")) {
+    $("stok-hero-title").textContent =
+      n > 0 ? "Barang menipis belum dipesan" : "Stok rak aman terkendali";
   }
-  if (subEl) {
-    subEl.textContent =
+  if ($("stok-hero-sub")) {
+    $("stok-hero-sub").textContent =
       n > 0
         ? "Ketuk untuk buat daftar belanja & kirim WhatsApp →"
         : stats.dipesan > 0
@@ -142,7 +186,12 @@ function hydrateStok() {
   if (searchInput) searchInput.value = state.search;
 
   const listEl = $("list");
-  if (listEl) listEl.innerHTML = renderStockBoxes();
+  if (listEl) {
+    const { html, slideCount } = renderStockBoxes();
+    listEl.innerHTML = html;
+    listEl.scrollLeft = 0;
+    renderStokDots(slideCount, 0);
+  }
 }
 
 function hydrateJual() {
@@ -150,7 +199,7 @@ function hydrateJual() {
   if (!listEl) return;
 
   if (state.loading) {
-    listEl.innerHTML = `<div class="stock-grid">${renderStockSkeleton()}</div>`;
+    listEl.innerHTML = renderStockSkeleton();
     return;
   }
 
@@ -259,11 +308,11 @@ function hydrateBelanja() {
 
   const ordTitle = $("belanja-ordered-title");
   const ordList = $("belanja-ordered-list");
-  if (ordTitle) ordTitle.textContent = `Sudah dipesan, jangan beli lagi (${dipesan.length})`;
+  if (ordTitle) ordTitle.textContent = `Sudah dipesan (${dipesan.length})`;
   if (ordList) {
     ordList.innerHTML =
       dipesan.length === 0
-        ? `<div class="empty-card"><p>Belum ada pesanan yang sedang berjalan.</p></div>`
+        ? `<div class="empty-card"><p>Belum ada pesanan aktif. Barang yang sudah dipesan tampil di sini agar tidak terbeli ganda.</p></div>`
         : dipesan
             .map(
               ({ item, idx }, visualIdx) => `
@@ -271,7 +320,7 @@ function hydrateBelanja() {
                   <div class="row-info">
                     <div class="row-name">${esc(item.n)}</div>
                     <div class="row-sub">
-                      Stok saat ini ${item.s} • <span class="mini-tag">Dipesan ${item.o}</span>
+                      Stok ${item.s} • <span class="mini-tag">Dipesan ${item.o}</span>
                     </div>
                   </div>
                   <div class="row-ctrl">
@@ -352,7 +401,9 @@ function hydrateRiwayat() {
     masuk: { text: "Masuk", cls: "badge-masuk" },
     pesan: { text: "Pesan", cls: "badge-pesan" },
     batal: { text: "Batal", cls: "badge-batal" },
-    tambah: { text: "Baru", cls: "badge-baru" }
+    tambah: { text: "Baru", cls: "badge-baru" },
+    ubah: { text: "Edit", cls: "badge-ubah" },
+    hapus: { text: "Hapus", cls: "badge-hapus" }
   };
 
   if ($("stat-terjual")) $("stat-terjual").textContent = String(stats.terjual);

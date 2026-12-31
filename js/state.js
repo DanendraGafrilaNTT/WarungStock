@@ -94,10 +94,10 @@ export function addLog(type, itemIndex, qtyVal) {
   }
 }
 
-export function isDuplicateName(name) {
+export function isDuplicateName(name, ignoreIndex = -1) {
   const target = normalizeName(name);
   if (!target) return false;
-  return state.items.some((it) => normalizeName(it.n) === target);
+  return state.items.some((it, idx) => idx !== ignoreIndex && normalizeName(it.n) === target);
 }
 
 export function addItem(name, stock, min) {
@@ -115,6 +115,48 @@ export function addItem(name, stock, min) {
   state.items.push({ n: cleanName, s, min: m, o: 0 });
   addLog("tambah", state.items.length - 1, s);
   return { ok: true, item: state.items[state.items.length - 1] };
+}
+
+export function updateItem(index, { name, stock, min, ordered }) {
+  const item = state.items[index];
+  if (!item) return { ok: false, error: "Barang tidak ditemukan." };
+
+  const cleanName = String(name || "").trim();
+  if (!cleanName) {
+    return { ok: false, error: "Nama barang tidak boleh kosong." };
+  }
+  if (isDuplicateName(cleanName, index)) {
+    return { ok: false, error: `Barang "${cleanName}" sudah ada di rak.` };
+  }
+
+  const s = Math.max(0, Number.parseInt(stock, 10) || 0);
+  const m = Math.max(1, Number.parseInt(min, 10) || 1);
+  const o = Math.max(0, Number.parseInt(ordered, 10) || 0);
+
+  item.n = cleanName;
+  item.s = s;
+  item.min = m;
+  item.o = o;
+
+  addLog("ubah", index, s);
+  return { ok: true, item };
+}
+
+export function deleteItem(index) {
+  const item = state.items[index];
+  if (!item) return { ok: false, error: "Barang tidak ditemukan." };
+  const removedName = item.n;
+  const removedQty = item.s;
+  state.items.splice(index, 1);
+  state.log.unshift({
+    t: "hapus",
+    n: removedName,
+    q: removedQty,
+    w: nowTimeStr(),
+    d: todayISOStr()
+  });
+  if (state.log.length > 200) state.log.length = 200;
+  return { ok: true, name: removedName };
 }
 
 export function sellItem(index, amount) {

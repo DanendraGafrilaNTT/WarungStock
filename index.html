@@ -70,6 +70,55 @@
     <main id="view" class="view" aria-live="polite"></main>
   </div>
 
+  <!-- Bottom Sheet Management Barang (Tambah / Edit / Hapus) -->
+  <div id="sheet-backdrop" class="sheet-backdrop" aria-hidden="true">
+    <div id="item-sheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div id="sheet-drag-zone" class="sheet-drag-zone">
+        <span class="sheet-handle" aria-hidden="true"></span>
+      </div>
+      <div class="sheet-head">
+        <div>
+          <h2 id="sheet-title">Kelola Barang</h2>
+          <p id="sheet-sub" class="sheet-sub">Atur detail stok, batas menipis, atau hapus barang</p>
+        </div>
+        <button type="button" id="sheet-close" class="icon-btn" aria-label="Tutup">✕</button>
+      </div>
+
+      <div id="sheet-quick" class="sheet-quick" hidden>
+        <button type="button" class="btn btn-soft btn-sm" id="sheet-quick-sell">Jual -1</button>
+        <button type="button" class="btn btn-soft btn-sm" id="sheet-quick-in">Masuk +1</button>
+        <button type="button" class="btn btn-soft btn-sm" id="sheet-quick-buy">Ke Belanja →</button>
+      </div>
+
+      <form id="sheet-form" class="form-stack sheet-body">
+        <input type="hidden" id="sheet-idx" value="-1" />
+        <div class="field">
+          <label for="sheet-name">Nama Barang</label>
+          <input type="text" id="sheet-name" placeholder="Contoh: Beras 5 kg" required autocomplete="off" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="sheet-stock">Stok Saat Ini</label>
+            <input type="number" id="sheet-stock" min="0" step="1" value="0" inputmode="numeric" required />
+          </div>
+          <div class="field">
+            <label for="sheet-min">Batas Menipis</label>
+            <input type="number" id="sheet-min" min="1" step="1" value="5" inputmode="numeric" required />
+          </div>
+        </div>
+        <div class="field" id="sheet-ordered-wrap">
+          <label for="sheet-ordered">Sedang Dipesan (Qty)</label>
+          <input type="number" id="sheet-ordered" min="0" step="1" value="0" inputmode="numeric" />
+        </div>
+
+        <div class="sheet-actions">
+          <button type="button" id="sheet-delete" class="btn btn-danger-soft" hidden>Hapus Barang</button>
+          <button type="submit" id="sheet-save" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Floating Toast Notification -->
   <div id="msg" class="toast-box" role="status" aria-live="polite"></div>
 
@@ -135,6 +184,22 @@
     </div>
   </nav>
 
+  <!-- Guard jika dibuka langsung via file:// agar splash tidak macet -->
+  <script>
+    if (window.location.protocol === "file:") {
+      var sp = document.getElementById("splash");
+      if (sp) sp.remove();
+      var vw = document.getElementById("view");
+      if (vw) {
+        vw.innerHTML =
+          '<section class="panel"><div class="conflict-card">' +
+          "<strong>Buka via Server Lokal / GitHub Pages</strong>" +
+          "<p>WarungStock menggunakan <code>ES Modules</code> dan halaman modular di <code>pages/</code> sehingga browser memblokir pemuatan langsung dari <code>file://</code>.</p>" +
+          "<p>Jalankan lewat <strong>VS Code Live Server</strong> (klik kanan <code>index.html</code> → <em>Open with Live Server</em>), perintah <code>python -m http.server 8080</code>, atau deploy ke <strong>GitHub Pages</strong>.</p>" +
+          "</div></section>";
+      }
+    }
+  </script>
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>
