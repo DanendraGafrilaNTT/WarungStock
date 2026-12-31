@@ -1,12 +1,6 @@
 {
   "items": [
     {
-      "n": "Minyak goreng 1 L",
-      "s": 14,
-      "min": 6,
-      "o": 0
-    },
-    {
       "n": "Gula pasir 1 kg",
       "s": 2,
       "min": 8,
@@ -26,6 +20,13 @@
     }
   ],
   "log": [
+    {
+      "t": "hapus",
+      "n": "Minyak goreng 1 L",
+      "q": 14,
+      "w": "08.16",
+      "d": "2026-12-31"
+    },
     {
       "t": "hapus",
       "n": "Beras 5 kg",
