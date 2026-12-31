@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>WarungStock — Pengelola Stok Warung Sembako</title>
+  <meta name="description" content="Aplikasi ringan pengelola stok warung sembako dengan sinkronisasi GitHub JSON dan fallback lokal." />
+  <meta name="theme-color" content="#2433c4" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0d1030" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="WarungStock" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <!-- Inline SVG Symbol Logo WarungStock -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none;" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="16" fill="currentColor" />
+      <path
+        d="M12 24.5 L32 12 L52 24.5 L52 48 C52 50.2 50.2 52 48 52 L16 52 C13.8 52 12 50.2 12 48 Z"
+        fill="#ffffff"
+        fill-opacity="0.16"
+      />
+      <rect x="17" y="36" width="8" height="12" rx="2.5" fill="#ffd23f" />
+      <rect x="28" y="29" width="8" height="19" rx="2.5" fill="#ffffff" />
+      <rect x="39" y="22" width="8" height="26" rx="2.5" fill="#ffd23f" />
+    </symbol>
+  </svg>
+
+  <!-- Splash Screen Sinematik -->
+  <div id="splash" class="splash" aria-hidden="true">
+    <div class="splash-inner">
+      <svg class="splash-logo" width="76" height="76">
+        <use href="#logo"></use>
+      </svg>
+      <div class="splash-title">WarungStock</div>
+      <div class="splash-sub">Catat stok warung cepat &amp; rapi</div>
+    </div>
+  </div>
+
+  <!-- App Shell -->
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-logo" width="34" height="34" aria-hidden="true">
+          <use href="#logo"></use>
+        </svg>
+        <div>
+          <h1 class="brand-name">WarungStock</h1>
+          <span class="brand-tag">Stok Warung Sembako</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="theme-toggle" class="icon-btn" aria-label="Ubah tema">🌙</button>
+        <button type="button" id="sync-badge" class="sync-badge mode-local" title="Status sinkronisasi">
+          <span class="dot-local" aria-hidden="true"></span><span>Lokal</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="view" class="view" aria-live="polite"></main>
+  </div>
+
+  <!-- Floating Toast Notification -->
+  <div id="msg" class="toast-box" role="status" aria-live="polite"></div>
+
+  <!-- Bottom Navigation Bar dengan Sliding Pill -->
+  <nav class="bottom-nav-wrap" aria-label="Navigasi Utama">
+    <div class="bottom-nav">
+      <div class="nav-pill" aria-hidden="true"></div>
+
+      <button type="button" class="nav-btn active" data-tab="stok" aria-current="page">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+        <span>Rak</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="jual">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <path d="M16 10a4 4 0 0 1-8 0" />
+        </svg>
+        <span>Jual</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="belanja">
+        <span class="nav-dot" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="9" cy="21" r="1" />
+          <circle cx="20" cy="21" r="1" />
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+        </svg>
+        <span>Belanja</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="masuk">
+        <span class="nav-dot dot-tag" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        <span>Masuk</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="riwayat">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+        <span>Riwayat</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="pengaturan">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+        <span>Atur</span>
+      </button>
+    </div>
+  </nav>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<section class="panel" data-page="riwayat">
+  <div class="sec-head">
+    <h2>Riwayat &amp; Ringkasan</h2>
+    <p>Pantau pergerakan stok dan unduh rekap penjualan harian</p>
+  </div>
+
+  <div class="stat-trio">
+    <div class="stat-card">
+      <span>Terjual</span>
+      <strong id="stat-terjual">0</strong>
+    </div>
+    <div class="stat-card">
+      <span>Masuk</span>
+      <strong id="stat-masuk">0</strong>
+    </div>
+    <div class="stat-card warn">
+      <span>Menipis</span>
+      <strong id="stat-menipis">0</strong>
+    </div>
+  </div>
+
+  <div class="action-bar">
+    <button type="button" class="btn btn-primary" data-act="export-csv">
+      Unduh Rekap Penjualan (CSV)
+    </button>
+    <button type="button" class="btn btn-danger-soft" data-act="reset-demo">
+      Reset Data Contoh
+    </button>
+  </div>
+
+  <h3 class="group-title" id="riwayat-log-title">Aktivitas Terbaru (0)</h3>
+  <div id="riwayat-log-list" class="row-list"></div>
+</section>

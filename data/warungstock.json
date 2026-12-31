@@ -1,0 +1,12 @@
+{
+  "items": [
+    { "n": "Beras 5 kg", "s": 4, "min": 5, "o": 0 },
+    { "n": "Minyak goreng 1 L", "s": 14, "min": 6, "o": 0 },
+    { "n": "Gula pasir 1 kg", "s": 2, "min": 8, "o": 0 },
+    { "n": "Telur (kg)", "s": 9, "min": 5, "o": 0 },
+    { "n": "Mi instan (dus)", "s": 1, "min": 3, "o": 2 }
+  ],
+  "log": [
+    { "t": "pesan", "n": "Mi instan (dus)", "q": 2, "w": "07:30", "d": "2026-12-31" }
+  ]
+}

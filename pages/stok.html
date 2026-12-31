@@ -1,0 +1,53 @@
+<section class="panel" data-page="stok">
+  <button
+    type="button"
+    id="stok-hero"
+    class="hero all-ok"
+    data-go="belanja"
+    aria-label="Ringkasan stok menipis"
+  >
+    <div class="hero-num" id="stok-hero-num">0</div>
+    <div class="hero-copy">
+      <strong id="stok-hero-title">Stok rak aman terkendali</strong>
+      <span id="stok-hero-sub">Memuat data stok...</span>
+    </div>
+  </button>
+
+  <div class="search-wrap">
+    <input
+      type="search"
+      id="q"
+      class="search-input"
+      placeholder="Cari barang di rak (mis. beras, gula)..."
+      autocomplete="off"
+    />
+  </div>
+
+  <div id="list" class="stock-grid"></div>
+
+  <details id="add-details" class="add-card">
+    <summary class="add-summary">
+      <span>+ Tambah barang baru</span>
+      <span class="chevron" aria-hidden="true">▾</span>
+    </summary>
+    <div class="details-body">
+      <form id="add-form" class="form-stack">
+        <div class="field">
+          <label for="n-name">Nama Barang</label>
+          <input type="text" id="n-name" placeholder="Contoh: Kopi sachet (renceng)" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="n-stock">Stok Awal</label>
+            <input type="number" id="n-stock" min="0" step="1" value="10" required />
+          </div>
+          <div class="field">
+            <label for="n-min">Batas Menipis</label>
+            <input type="number" id="n-min" min="1" step="1" value="5" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Simpan ke Rak</button>
+      </form>
+    </div>
+  </details>
+</section>

@@ -1,0 +1,82 @@
+<section class="panel" data-page="pengaturan">
+  <div class="sec-head">
+    <h2>Pengaturan &amp; GitHub Sync</h2>
+    <p>Simpan langsung ke <code>data/warungstock.json</code> di GitHub atau pakai Mode Lokal</p>
+  </div>
+
+  <div id="gh-conflict-box" class="conflict-card" hidden>
+    <strong>Konflik Versi (409 Conflict)</strong>
+    <p id="gh-conflict-msg"></p>
+    <button type="button" class="btn btn-primary btn-sm" data-act="gh-load">
+      Muat Ulang Data Terbaru dari GitHub
+    </button>
+  </div>
+
+  <div id="gh-status-card" class="sync-info-card mode-local">
+    <div>
+      <strong id="gh-status-label">Status: Mode Lokal</strong>
+      <p id="gh-status-detail">Data tersimpan di browser ini</p>
+      <small id="gh-status-sha" hidden></small>
+    </div>
+  </div>
+
+  <form id="gh-form" class="card-block form-stack">
+    <h3>Konfigurasi Repository GitHub</h3>
+    <div class="field-row">
+      <div class="field">
+        <label for="gh-owner">GitHub Username / Owner</label>
+        <input type="text" id="gh-owner" placeholder="contoh: namakamu" autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="gh-repo">Nama Repository</label>
+        <input type="text" id="gh-repo" placeholder="WarungStock" />
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="gh-branch">Branch</label>
+        <input type="text" id="gh-branch" placeholder="main" />
+      </div>
+      <div class="field">
+        <label for="gh-path">Path JSON</label>
+        <input type="text" id="gh-path" placeholder="data/warungstock.json" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="gh-token">Personal Access Token (PAT)</label>
+      <div class="pass-wrap">
+        <input
+          type="password"
+          id="gh-token"
+          placeholder="github_pat_... (hanya disimpan di browser ini)"
+          autocomplete="off"
+        />
+        <button type="button" class="btn-peek" data-act="toggle-pat">Lihat</button>
+      </div>
+      <small class="hint">Fine-grained PAT dengan izin <strong>Contents: Read and write</strong>. Token hanya disimpan di <code>localStorage</code> browser ini.</small>
+    </div>
+
+    <div class="gh-actions">
+      <button type="button" class="btn btn-primary" data-act="gh-load">
+        Tes Koneksi / Muat dari GitHub
+      </button>
+      <button type="button" class="btn btn-soft" data-act="gh-save">
+        Simpan Perubahan ke GitHub
+      </button>
+      <button type="button" class="btn btn-danger-soft" id="btn-gh-clear" data-act="gh-clear">
+        Hapus Token
+      </button>
+    </div>
+  </form>
+
+  <div class="card-block">
+    <h3>Tema Tampilan</h3>
+    <div class="theme-group" id="theme-group" role="group" aria-label="Pilih tema tampilan">
+      <button type="button" class="btn btn-soft" data-theme-set="auto">Otomatis</button>
+      <button type="button" class="btn btn-soft" data-theme-set="light">Terang</button>
+      <button type="button" class="btn btn-soft" data-theme-set="dark">Gelap</button>
+    </div>
+  </div>
+</section>
