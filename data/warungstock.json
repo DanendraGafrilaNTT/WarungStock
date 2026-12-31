@@ -1,6 +1,20 @@
 {
-  "items": [],
+  "items": [
+    {
+      "n": "Gudang Garam Filter",
+      "s": 0,
+      "min": 2,
+      "o": 0
+    }
+  ],
   "log": [
+    {
+      "t": "tambah",
+      "n": "Gudang Garam Filter",
+      "q": 0,
+      "w": "08.44",
+      "d": "2026-12-31"
+    },
     {
       "t": "hapus",
       "n": "Mi instan (dus)",
