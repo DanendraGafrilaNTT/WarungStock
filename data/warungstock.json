@@ -1,13 +1,13 @@
 {
-  "items": [
-    {
-      "n": "Gudang Garam Filter",
-      "s": 0,
-      "min": 2,
-      "o": 0
-    }
-  ],
+  "items": [],
   "log": [
+    {
+      "t": "hapus",
+      "n": "Gudang Garam Filter",
+      "q": 0,
+      "w": "09.56",
+      "d": "2026-12-31"
+    },
     {
       "t": "tambah",
       "n": "Gudang Garam Filter",
