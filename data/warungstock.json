@@ -2,7 +2,7 @@
   "items": [
     {
       "n": "Sweety Pants (L)",
-      "s": 14,
+      "s": 10,
       "min": 5,
       "o": 0
     },
@@ -38,6 +38,13 @@
     }
   ],
   "log": [
+    {
+      "t": "jual",
+      "n": "Sweety Pants (L)",
+      "q": 4,
+      "w": "11.34",
+      "d": "2026-12-31"
+    },
     {
       "t": "tambah",
       "n": "So Klin Liquid",
